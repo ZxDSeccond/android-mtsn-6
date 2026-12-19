@@ -3,6 +3,8 @@ name: Build Android APK Pure Gradle
 on:
   push:
     branches: [main, master]
+  pull_request:
+    branches: [main, master]
 
 jobs:
   build:

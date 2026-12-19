@@ -10,6 +10,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@capacitor/core@5.7.8/dist/capacitor.js"></script>
     <style>
         #reader video { width: 100% !important; height: auto !important; object-fit: cover; border-radius: 12px; }
     </style>
@@ -95,8 +96,9 @@
                 <span class="result-title">Presensi berhasil dicatat</span>
                 <p id="student-info" class="student-info"></p>
                 <div class="whatsapp-note">
-                    Membuka WhatsApp untuk pemberitahuan kepada orang tua...
+                    Kirim pemberitahuan ke WhatsApp orang tua.
                 </div>
+                <button id="btn-whatsapp" class="primary-button" type="button">Buka WhatsApp</button>
             </div>
 
             <button id="btn-rescan" onclick="initScanner()" class="primary-button hidden">
@@ -153,6 +155,9 @@
         const SUPABASE_URL = "https://pkbgvpmkjadclogjmyxk.supabase.co";
         const SUPABASE_KEY = "sb_publishable_o9l7GgAJK_UvVReROKT3Vg_6DGOf7D8";
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const whatsappLauncher = window.Capacitor?.isNativePlatform()
+            ? window.Capacitor.registerPlugin("WhatsAppLauncher")
+            : null;
 
         let html5QrCode = null;
         const attendanceLabels = {
@@ -205,6 +210,24 @@
                     ? "Setelah 07.15 tercatat terlambat"
                     : "Tepat waktu sampai 07.15";
             document.getElementById("session-hint").textContent = hint;
+        }
+
+        async function openWhatsApp(phone, message) {
+            const normalizedPhone = String(phone || "").replace(/\D/g, "");
+            if (!/^[0-9]{7,15}$/.test(normalizedPhone)) {
+                throw new Error("Nomor WhatsApp orang tua tidak valid.");
+            }
+
+            if (whatsappLauncher) {
+                await whatsappLauncher.open({ phone: normalizedPhone, message });
+                return;
+            }
+
+            const url = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+            const whatsappWindow = window.open(url, "_blank");
+            if (!whatsappWindow) {
+                window.location.href = url;
+            }
         }
 
         function switchTab(tab) {
@@ -354,14 +377,16 @@
                     `;
 
                     let pesanWA = `Assalamu'alaikum, memberitahukan bahwa ananda ${data.nama} (${data.kelas}) telah melakukan absensi ${attendanceLabels[attendanceType]} di MTsN 6 Solok pada pukul ${schoolDateTime.time} WIB dengan status ${attendanceStatus === "terlambat" ? "terlambat" : "hadir"}. Terima kasih.`;
-                    let waUrl = `https://api.whatsapp.com/send?phone=${data.no_ortu}&text=${encodeURIComponent(pesanWA)}`;
+                    const whatsappButton = document.getElementById("btn-whatsapp");
+                    whatsappButton.onclick = () => {
+                        openWhatsApp(data.no_ortu, pesanWA).catch(error => {
+                            alert(error.message || "WhatsApp tidak dapat dibuka.");
+                        });
+                    };
 
                     document.getElementById("result-container").classList.remove("hidden");
                     document.getElementById("btn-rescan").classList.remove("hidden");
-
-                    setTimeout(() => {
-                        window.location.href = waUrl;
-                    }, 1200);
+                    setTimeout(() => whatsappButton.click(), 1200);
                 } else {
                     alert("ID siswa tidak terdaftar.");
                     initScanner();
