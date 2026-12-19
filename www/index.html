@@ -73,6 +73,16 @@
                 </div>
             </div>
 
+            <div class="mb-4">
+                <label for="attendance-type" class="block text-xs font-semibold text-slate-300 mb-1.5">Jenis Absensi</label>
+                <select id="attendance-type" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-emerald-500">
+                    <option value="pagi">Pagi</option>
+                    <option value="dzuhur">Sholat Dzuhur</option>
+                    <option value="pulang">Pulang</option>
+                </select>
+                <p class="mt-1.5 text-[11px] text-slate-500">Absensi pagi setelah pukul 07.15 akan tercatat terlambat.</p>
+            </div>
+
             <div id="reader" class="w-full rounded-xl overflow-hidden border border-slate-800 bg-slate-950 mb-4 min-h-[250px]"></div>
 
             <div id="loading-scan" class="hidden flex flex-col items-center justify-center py-6 space-y-3">
@@ -139,6 +149,31 @@
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
         let html5QrCode = null;
+        const attendanceLabels = {
+            pagi: "Pagi",
+            dzuhur: "Sholat Dzuhur",
+            pulang: "Pulang"
+        };
+
+        function getSchoolDateTime() {
+            const parts = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Asia/Jakarta",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hourCycle: "h23"
+            }).formatToParts(new Date());
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+
+            return {
+                date: `${values.year}-${values.month}-${values.day}`,
+                time: `${values.hour}:${values.minute}`,
+                seconds: Number(values.hour) * 3600 + Number(values.minute) * 60 + Number(values.second)
+            };
+        }
 
         function switchTab(tab) {
             const scannerView = document.getElementById('view-scanner');
@@ -238,6 +273,7 @@
             stopScanner();
 
             let scannedId = decodedText.trim();
+            const attendanceType = document.getElementById("attendance-type").value;
             document.getElementById("loading-scan").classList.remove("hidden");
 
             try {
@@ -250,13 +286,38 @@
                 document.getElementById("loading-scan").classList.add("hidden");
 
                 if (data) {
+                    const schoolDateTime = getSchoolDateTime();
+                    const attendanceStatus = attendanceType === "pagi" && schoolDateTime.seconds > (7 * 3600 + 15 * 60)
+                        ? "terlambat"
+                        : "hadir";
+                    const { error: attendanceError } = await supabaseClient
+                        .from("attendance")
+                        .insert({
+                            student_id: data.id_siswa,
+                            attendance_date: schoolDateTime.date,
+                            attendance_type: attendanceType,
+                            status: attendanceStatus,
+                            attendance_time: new Date().toISOString()
+                        });
+
+                    if (attendanceError) {
+                        if (attendanceError.code === "23505") {
+                            alert(`Absensi ${attendanceLabels[attendanceType]} siswa ini sudah tercatat hari ini.`);
+                        } else {
+                            alert("Gagal menyimpan absensi: " + attendanceError.message);
+                        }
+                        initScanner();
+                        return;
+                    }
+
                     document.getElementById("student-info").innerHTML = `
                         <strong>${data.nama}</strong><br>
                         Kelas: ${data.kelas} | ID: ${data.id_siswa}<br>
-                        <span class="text-emerald-400 font-semibold">Status: Terverifikasi Hadir</span>
+                        Absensi: ${attendanceLabels[attendanceType]}<br>
+                        <span class="text-emerald-400 font-semibold">Status: ${attendanceStatus === "terlambat" ? "Terlambat" : "Hadir"} (${schoolDateTime.time} WIB)</span>
                     `;
 
-                    let pesanWA = `Assalamu'alaikum, memberitahukan bahwa ananda ${data.nama} (${data.kelas}) telah hadir di MTsN 6 Solok hari ini. Terima kasih.`;
+                    let pesanWA = `Assalamu'alaikum, memberitahukan bahwa ananda ${data.nama} (${data.kelas}) telah melakukan absensi ${attendanceLabels[attendanceType]} di MTsN 6 Solok pada pukul ${schoolDateTime.time} WIB dengan status ${attendanceStatus === "terlambat" ? "terlambat" : "hadir"}. Terima kasih.`;
                     let waUrl = `https://api.whatsapp.com/send?phone=${data.no_ortu}&text=${encodeURIComponent(pesanWA)}`;
 
                     document.getElementById("result-container").classList.remove("hidden");
