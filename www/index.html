@@ -3,142 +3,232 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Absensi Supabase - MTsN 6 Solok</title>
+    <title>Presensi Siswa | MTsN 6 Solok</title>
 
     <link rel="stylesheet" href="./styles.css">
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
+    <script src="https://cdn.jsdelivr.net/npm/@capacitor/core@5.7.8/dist/capacitor.js"></script>
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
-        #reader video { width: 100% !important; height: auto !important; object-fit: cover; border-radius: 0.75rem; }
-        @keyframes rgb-spin {
-            0% { transform: rotate(0deg); filter: hue-rotate(0deg); }
-            50% { transform: rotate(180deg); filter: hue-rotate(180deg); }
-            100% { transform: rotate(360deg); filter: hue-rotate(360deg); }
-        }
-        .rgb-loader {
-            animation: rgb-spin 1.5s linear infinite;
-            background: linear-gradient(135deg, #10b981, #3b82f6, #ec4899, #8b5cf6, #10b981);
-            background-size: 300% 300%;
-        }
+        #reader video { width: 100% !important; height: auto !important; object-fit: cover; border-radius: 12px; }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
+<body class="app-body">
 
-    <header class="w-full bg-slate-900 border-b border-slate-800 sticky top-0 z-40 shadow-lg">
-        <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-slate-950 font-extrabold shadow-lg shadow-emerald-500/20">
-                    ZxD
-                </div>
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="school-brand">
+                <div class="school-mark" aria-hidden="true">6</div>
                 <div>
-                    <h1 class="text-sm font-bold text-white tracking-wide">MTsN 6 SOLOK</h1>
-                    <p class="text-[11px] text-emerald-400 font-medium">Supabase Cloud Database</p>
+                    <h1>MTs Negeri 6 Solok</h1>
+                    <p>Sistem Presensi Siswa</p>
                 </div>
             </div>
-            <span class="text-[10px] bg-emerald-500/10 text-emerald-400 font-semibold px-2.5 py-1 rounded-full border border-emerald-500/20">
-                Connected
-            </span>
+            <time id="school-date" class="school-date"></time>
         </div>
     </header>
 
-    <div class="max-w-md w-full mx-auto px-4 mt-4">
-        <div class="bg-slate-900 p-1 rounded-lg flex border border-slate-800 shadow-inner">
-            <button onclick="switchTab('scanner')" id="tab-scanner-btn" class="flex-1 py-2.5 text-xs font-bold rounded-md bg-emerald-600 text-white shadow-md transition-all">
-                Scanner Kehadiran
+    <div class="page-wrap">
+        <nav class="main-tabs" aria-label="Menu utama">
+            <button onclick="switchTab('scanner')" id="tab-scanner-btn" class="main-tab active" aria-current="page">
+                Presensi
             </button>
-            <button onclick="switchTab('generator')" id="tab-generator-btn" class="flex-1 py-2.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">
-                Pendaftaran Siswa
+            <button onclick="switchTab('generator')" id="tab-generator-btn" class="main-tab">
+                Data Siswa
             </button>
-        </div>
+        </nav>
+
+    <main class="main-content">
+        <section id="view-scanner" class="content-card">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">KEGIATAN HARI INI</p>
+                    <h2>Presensi siswa</h2>
+                    <p class="section-description">Pilih sesi, lalu pindai kartu siswa.</p>
+                </div>
+                <button onclick="initScanner()" class="text-button" type="button">Muat ulang kamera</button>
+            </div>
+
+            <div class="session-section">
+                <div class="field-heading">
+                    <label>Waktu presensi</label>
+                    <span id="session-hint">Tepat waktu sampai 07.15</span>
+                </div>
+                <div class="session-options" role="group" aria-label="Pilih waktu presensi">
+                    <button type="button" class="session-option active" data-session="pagi" aria-pressed="true" onclick="selectAttendanceType('pagi')">
+                        <span class="session-name">Pagi</span>
+                        <span class="session-time">Sebelum belajar</span>
+                    </button>
+                    <button type="button" class="session-option" data-session="dzuhur" aria-pressed="false" onclick="selectAttendanceType('dzuhur')">
+                        <span class="session-name">Dzuhur</span>
+                        <span class="session-time">Sholat berjamaah</span>
+                    </button>
+                    <button type="button" class="session-option" data-session="pulang" aria-pressed="false" onclick="selectAttendanceType('pulang')">
+                        <span class="session-name">Pulang</span>
+                        <span class="session-time">Akhir kegiatan</span>
+                    </button>
+                </div>
+                <select id="attendance-type" class="visually-hidden" tabindex="-1" aria-hidden="true">
+                    <option value="pagi">Pagi</option>
+                    <option value="dzuhur">Sholat Dzuhur</option>
+                    <option value="pulang">Pulang</option>
+                </select>
+            </div>
+
+            <div class="scanner-heading">
+                <h3>Pindai kartu siswa</h3>
+                <button onclick="document.getElementById('file-input').click()" class="text-button" type="button">
+                    Pilih foto QR
+                </button>
+                <input type="file" id="file-input" accept="image/*" class="hidden" onchange="scanFromGallery(event)">
+            </div>
+
+            <div id="reader" class="camera-frame"></div>
+
+            <div id="loading-scan" class="scan-loading hidden">
+                <span class="loading-spinner" aria-hidden="true"></span>
+                <p>Memeriksa data siswa...</p>
+            </div>
+
+            <div id="result-container" class="result-card hidden">
+                <span class="result-title">Presensi berhasil dicatat</span>
+                <p id="student-info" class="student-info"></p>
+                <div class="whatsapp-note">
+                    Kirim pemberitahuan ke WhatsApp orang tua.
+                </div>
+                <button id="btn-whatsapp" class="primary-button" type="button">Buka WhatsApp</button>
+            </div>
+
+            <button id="btn-rescan" onclick="initScanner()" class="primary-button hidden">
+                Pindai siswa berikutnya
+            </button>
+        </section>
+
+        <section id="view-generator" class="content-card hidden">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">ADMINISTRASI</p>
+                    <h2>Data siswa</h2>
+                    <p class="section-description">Tambahkan siswa dan siapkan kartu presensi.</p>
+                </div>
+            </div>
+
+            <div class="form-fields">
+                <div>
+                    <label for="gen-id">ID / NISN</label>
+                    <input type="text" id="gen-id" placeholder="Contoh: M6-001">
+                </div>
+                <div>
+                    <label for="gen-nama">Nama lengkap</label>
+                    <input type="text" id="gen-nama" placeholder="Nama siswa">
+                </div>
+                <div>
+                    <label for="gen-kelas">Kelas</label>
+                    <input type="text" id="gen-kelas" placeholder="Contoh: IX-A">
+                </div>
+                <div>
+                    <label for="gen-hp">Nomor WhatsApp orang tua</label>
+                    <input type="text" id="gen-hp" placeholder="Contoh: 6281234567890" inputmode="tel">
+                </div>
+                <button onclick="registerAndGenerate()" id="btn-save" class="primary-button">
+                    Simpan data & buat kartu
+                </button>
+            </div>
+
+            <div id="qrcode-container" class="qr-result hidden">
+                <div id="qrcode" class="qr-code"></div>
+                <button onclick="downloadQRCode()" class="secondary-button">
+                    Unduh kartu QR
+                </button>
+            </div>
+        </section>
+    </main>
     </div>
 
-    <main class="max-w-md w-full mx-auto p-4 flex-1 flex flex-col justify-center">
-        <div id="view-scanner" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
-            <div class="flex items-center justify-between mb-3">
-                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Pindai Kartu Siswa</h2>
-                <div class="space-x-2">
-                    <button onclick="document.getElementById('file-input').click()" class="text-xs text-teal-400 font-semibold hover:text-teal-300 transition-colors">
-                        Pilih Galeri
-                    </button>
-                    <input type="file" id="file-input" accept="image/*" class="hidden" onchange="scanFromGallery(event)">
-                    <button onclick="initScanner()" class="text-xs text-emerald-400 font-semibold hover:text-emerald-300 transition-colors">
-                        Reset Kamera
-                    </button>
-                </div>
-            </div>
-
-            <div id="reader" class="w-full rounded-xl overflow-hidden border border-slate-800 bg-slate-950 mb-4 min-h-[250px]"></div>
-
-            <div id="loading-scan" class="hidden flex flex-col items-center justify-center py-6 space-y-3">
-                <div class="w-10 h-10 rounded-full rgb-loader p-0.5 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                    <div class="w-full h-full bg-slate-950 rounded-full"></div>
-                </div>
-                <p class="text-xs text-emerald-400 font-semibold animate-pulse tracking-wide">Mengecek database Supabase...</p>
-            </div>
-
-            <div id="result-container" class="hidden mt-3 p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-center">
-                <span class="inline-block text-emerald-400 font-bold text-sm mb-1">Absensi Berhasil Tercatat</span>
-                <p id="student-info" class="text-xs text-slate-300 mb-3 font-medium leading-relaxed"></p>
-                <div class="inline-flex items-center text-xs text-emerald-300 font-semibold bg-emerald-900/40 px-3 py-1.5 rounded-lg border border-emerald-500/20">
-                    Mengarahkan ke WhatsApp Orang Tua...
-                </div>
-            </div>
-
-            <button id="btn-rescan" onclick="initScanner()" class="hidden mt-3 w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/20 transition-all">
-                Pindai Siswa Lain
-            </button>
-        </div>
-
-        <div id="view-generator" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl hidden">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Registrasi Siswa ke Supabase</h2>
-
-            <div class="space-y-3.5 text-xs">
-                <div>
-                    <label class="block font-semibold text-slate-300 mb-1.5">ID / NISN Unik</label>
-                    <input type="text" id="gen-id" placeholder="Contoh: M6-001" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-emerald-500">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-300 mb-1.5">Nama Lengkap Siswa</label>
-                    <input type="text" id="gen-nama" placeholder="Contoh: Zidan Ramadan" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-emerald-500">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-300 mb-1.5">Kelas</label>
-                    <input type="text" id="gen-kelas" placeholder="Contoh: IX-A" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-emerald-500">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-300 mb-1.5">No. WhatsApp Orang Tua</label>
-                    <input type="text" id="gen-hp" placeholder="Contoh: 6281234567890" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-emerald-500">
-                </div>
-                <button onclick="registerAndGenerate()" id="btn-save" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-600/20 transition-all">
-                    Simpan Supabase & Buat QR
-                </button>
-            </div>
-
-            <div id="qrcode-container" class="mt-5 flex flex-col items-center hidden pt-4 border-t border-slate-800">
-                <div id="qrcode" class="p-3 bg-white rounded-xl shadow-xl mb-3 flex justify-center items-center"></div>
-                <button onclick="downloadQRCode()" class="w-full text-center bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-3 px-4 rounded-xl shadow cursor-pointer transition-colors">
-                    Unduh Kartu QR (.PNG)
-                </button>
-            </div>
-        </div>
-    </main>
-
-    <footer class="w-full py-4 text-center text-[11px] text-slate-500 border-t border-slate-800 mt-auto bg-slate-950">
-        &copy; 2026 ZxD &bull; MTsN 6 Solok, Sumatera Barat
+    <footer class="app-footer">
+        MTs Negeri 6 Solok <span aria-hidden="true">·</span> Sumatera Barat
     </footer>
 
     <script>
         const SUPABASE_URL = "https://pkbgvpmkjadclogjmyxk.supabase.co";
         const SUPABASE_KEY = "sb_publishable_o9l7GgAJK_UvVReROKT3Vg_6DGOf7D8";
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const whatsappLauncher = window.Capacitor?.isNativePlatform()
+            ? window.Capacitor.registerPlugin("WhatsAppLauncher")
+            : null;
 
         let html5QrCode = null;
+        const attendanceLabels = {
+            pagi: "Pagi",
+            dzuhur: "Sholat Dzuhur",
+            pulang: "Pulang"
+        };
+
+        function getSchoolDateTime() {
+            const parts = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Asia/Jakarta",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hourCycle: "h23"
+            }).formatToParts(new Date());
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+
+            return {
+                date: `${values.year}-${values.month}-${values.day}`,
+                time: `${values.hour}:${values.minute}`,
+                seconds: Number(values.hour) * 3600 + Number(values.minute) * 60 + Number(values.second)
+            };
+        }
+
+        function updateSchoolDate() {
+            document.getElementById("school-date").textContent = new Intl.DateTimeFormat("id-ID", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "Asia/Jakarta"
+            }).format(new Date());
+        }
+
+        function selectAttendanceType(type) {
+            document.getElementById("attendance-type").value = type;
+            document.querySelectorAll(".session-option").forEach(button => {
+                const isActive = button.dataset.session === type;
+                button.classList.toggle("active", isActive);
+                button.setAttribute("aria-pressed", String(isActive));
+            });
+
+            const hint = type !== "pagi"
+                ? "Pilih sesi sesuai kegiatan"
+                : getSchoolDateTime().seconds > (7 * 3600 + 15 * 60)
+                    ? "Setelah 07.15 tercatat terlambat"
+                    : "Tepat waktu sampai 07.15";
+            document.getElementById("session-hint").textContent = hint;
+        }
+
+        async function openWhatsApp(phone, message) {
+            const normalizedPhone = String(phone || "").replace(/\D/g, "");
+            if (!/^[0-9]{7,15}$/.test(normalizedPhone)) {
+                throw new Error("Nomor WhatsApp orang tua tidak valid.");
+            }
+
+            if (whatsappLauncher) {
+                await whatsappLauncher.open({ phone: normalizedPhone, message });
+                return;
+            }
+
+            const url = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+            const whatsappWindow = window.open(url, "_blank");
+            if (!whatsappWindow) {
+                window.location.href = url;
+            }
+        }
 
         function switchTab(tab) {
             const scannerView = document.getElementById('view-scanner');
@@ -149,14 +239,18 @@
             if (tab === 'scanner') {
                 scannerView.classList.remove('hidden');
                 generatorView.classList.add('hidden');
-                scannerBtn.className = "flex-1 py-2.5 text-xs font-bold rounded-md bg-emerald-600 text-white shadow-md transition-all";
-                generatorBtn.className = "flex-1 py-2.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+                scannerBtn.classList.add("active");
+                scannerBtn.setAttribute("aria-current", "page");
+                generatorBtn.classList.remove("active");
+                generatorBtn.removeAttribute("aria-current");
                 setTimeout(() => initScanner(), 200);
             } else {
                 scannerView.classList.add('hidden');
                 generatorView.classList.remove('hidden');
-                generatorBtn.className = "flex-1 py-2.5 text-xs font-bold rounded-md bg-emerald-600 text-white shadow-md transition-all";
-                scannerBtn.className = "flex-1 py-2.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+                generatorBtn.classList.add("active");
+                generatorBtn.setAttribute("aria-current", "page");
+                scannerBtn.classList.remove("active");
+                scannerBtn.removeAttribute("aria-current");
                 stopScanner();
             }
         }
@@ -238,6 +332,7 @@
             stopScanner();
 
             let scannedId = decodedText.trim();
+            const attendanceType = document.getElementById("attendance-type").value;
             document.getElementById("loading-scan").classList.remove("hidden");
 
             try {
@@ -250,28 +345,55 @@
                 document.getElementById("loading-scan").classList.add("hidden");
 
                 if (data) {
+                    const schoolDateTime = getSchoolDateTime();
+                    const attendanceStatus = attendanceType === "pagi" && schoolDateTime.seconds > (7 * 3600 + 15 * 60)
+                        ? "terlambat"
+                        : "hadir";
+                    const { error: attendanceError } = await supabaseClient
+                        .from("attendance")
+                        .insert({
+                            student_id: data.id_siswa,
+                            attendance_date: schoolDateTime.date,
+                            attendance_type: attendanceType,
+                            status: attendanceStatus,
+                            attendance_time: new Date().toISOString()
+                        });
+
+                    if (attendanceError) {
+                        if (attendanceError.code === "23505") {
+                            alert(`Absensi ${attendanceLabels[attendanceType]} siswa ini sudah tercatat hari ini.`);
+                        } else {
+                            alert("Gagal menyimpan absensi: " + attendanceError.message);
+                        }
+                        initScanner();
+                        return;
+                    }
+
                     document.getElementById("student-info").innerHTML = `
                         <strong>${data.nama}</strong><br>
                         Kelas: ${data.kelas} | ID: ${data.id_siswa}<br>
-                        <span class="text-emerald-400 font-semibold">Status: Terverifikasi Hadir</span>
+                        Absensi: ${attendanceLabels[attendanceType]}<br>
+                        <span class="status-line">Status: ${attendanceStatus === "terlambat" ? "Terlambat" : "Hadir"} (${schoolDateTime.time} WIB)</span>
                     `;
 
-                    let pesanWA = `Assalamu'alaikum, memberitahukan bahwa ananda ${data.nama} (${data.kelas}) telah hadir di MTsN 6 Solok hari ini. Terima kasih.`;
-                    let waUrl = `https://api.whatsapp.com/send?phone=${data.no_ortu}&text=${encodeURIComponent(pesanWA)}`;
+                    let pesanWA = `Assalamu'alaikum, memberitahukan bahwa ananda ${data.nama} (${data.kelas}) telah melakukan absensi ${attendanceLabels[attendanceType]} di MTsN 6 Solok pada pukul ${schoolDateTime.time} WIB dengan status ${attendanceStatus === "terlambat" ? "terlambat" : "hadir"}. Terima kasih.`;
+                    const whatsappButton = document.getElementById("btn-whatsapp");
+                    whatsappButton.onclick = () => {
+                        openWhatsApp(data.no_ortu, pesanWA).catch(error => {
+                            alert(error.message || "WhatsApp tidak dapat dibuka.");
+                        });
+                    };
 
                     document.getElementById("result-container").classList.remove("hidden");
                     document.getElementById("btn-rescan").classList.remove("hidden");
-
-                    setTimeout(() => {
-                        window.location.href = waUrl;
-                    }, 1200);
+                    setTimeout(() => whatsappButton.click(), 1200);
                 } else {
-                    alert("ID Siswa tidak terdaftar di database Supabase");
+                    alert("ID siswa tidak terdaftar.");
                     initScanner();
                 }
             } catch (err) {
                 document.getElementById("loading-scan").classList.add("hidden");
-                alert("Gagal memuat data dari Supabase");
+                alert("Data tidak dapat dimuat. Periksa koneksi internet.");
                 initScanner();
             }
         }
@@ -290,7 +412,7 @@
             }
 
             let btnSave = document.getElementById('btn-save');
-            btnSave.innerText = "Menyimpan ke Supabase...";
+            btnSave.innerText = "Menyimpan data...";
             btnSave.disabled = true;
 
             try {
@@ -300,7 +422,7 @@
                         { id_siswa: idSiswa, nama: nama, kelas: kelas, no_ortu: hp }
                     ]);
 
-                btnSave.innerText = "Simpan Supabase & Buat QR";
+                btnSave.innerText = "Simpan data & buat kartu";
                 btnSave.disabled = false;
 
                 if (error) {
@@ -308,7 +430,7 @@
                     return;
                 }
 
-                alert("Data siswa berhasil tersimpan ke Supabase!");
+                alert("Data siswa berhasil disimpan.");
 
                 generatedStudentId = idSiswa;
                 let qrElement = document.getElementById('qrcode');
@@ -326,9 +448,9 @@
                 document.getElementById('qrcode-container').classList.remove('hidden');
 
             } catch (err) {
-                btnSave.innerText = "Simpan Supabase & Buat QR";
+                btnSave.innerText = "Simpan data & buat kartu";
                 btnSave.disabled = false;
-                alert("Terjadi kesalahan jaringan ke Supabase");
+                alert("Data tidak dapat disimpan. Periksa koneksi internet.");
             }
         }
 
@@ -361,6 +483,8 @@
         }
 
         window.onload = () => {
+            updateSchoolDate();
+            selectAttendanceType(document.getElementById("attendance-type").value);
             setTimeout(() => {
                 initScanner();
             }, 500);
